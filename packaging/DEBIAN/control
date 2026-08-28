@@ -1,0 +1,17 @@
+Package: motion-detector
+Version: __VERSION__
+Section: net
+Priority: optional
+Architecture: all
+Depends: python3 (>= 3.9), python3-venv, python3-pip
+Maintainer: Sergei Sunne <sergei.sunne@textmagic.biz>
+Description: RTSP motion detector that triggers Synology webhooks
+ Watches one or more RTSP camera streams for motion using OpenCV
+ background subtraction and triggers a Synology Surveillance Station
+ webhook (SYNO.SurveillanceStation.Webhook) per camera when motion is
+ detected. Installs and runs as the motion-detector systemd service.
+ .
+ Dependencies are installed into a dedicated virtualenv at
+ /opt/motion-detector/venv on first install (via pip, needs network
+ access) rather than from apt's python3-opencv, since Debian's apt
+ build of OpenCV has historically shipped without FFmpeg/RTSP support.

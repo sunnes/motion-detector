@@ -1,0 +1,30 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+  purge)
+    if [ -d /run/systemd/system ]; then
+      systemctl disable motion-detector.service || true
+    fi
+    rm -rf /etc/motion-detector
+    rm -rf /opt/motion-detector/venv
+    rm -f /var/log/motion-detector.log
+    if getent passwd motion-detector >/dev/null 2>&1; then
+      deluser --system motion-detector || true
+    fi
+    if getent group motion-detector >/dev/null 2>&1; then
+      delgroup --system motion-detector || true
+    fi
+    ;;
+  remove)
+    if [ -d /run/systemd/system ]; then
+      systemctl disable motion-detector.service || true
+    fi
+    ;;
+esac
+
+if [ -d /run/systemd/system ]; then
+  systemctl daemon-reload || true
+fi
+
+exit 0

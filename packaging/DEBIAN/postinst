@@ -1,0 +1,95 @@
+#!/bin/sh
+set -e
+
+PKG_DIR=/opt/motion-detector
+CONF_DIR=/etc/motion-detector
+VENV="$PKG_DIR/venv"
+
+case "$1" in
+  configure)
+    if ! getent group motion-detector >/dev/null 2>&1; then
+      addgroup --system motion-detector
+    fi
+    if ! getent passwd motion-detector >/dev/null 2>&1; then
+      adduser --system --ingroup motion-detector --no-create-home \
+        --home /nonexistent --shell /usr/sbin/nologin motion-detector
+    fi
+
+    # A dedicated venv, not apt's python3-opencv: Debian's apt OpenCV build
+    # has historically shipped without FFmpeg/RTSP support (licensing), and
+    # this app is already validated against PyPI's opencv-python, which
+    # bundles its own FFmpeg.
+    if [ ! -d "$VENV" ]; then
+      echo "motion-detector: creating virtualenv and installing dependencies (needs network access)..." >&2
+      python3 -m venv "$VENV"
+    fi
+    "$VENV/bin/pip" install --quiet --upgrade pip
+    "$VENV/bin/pip" install --quiet -r "$PKG_DIR/requirements.txt"
+
+    # Classification runtime, three-tier fallback (see detection.py's
+    # _resolve_interpreter_class() for the matching import-time logic):
+    # tflite-runtime has no wheel for newer Python versions (e.g. Debian
+    # trixie's Python 3.13) - Google stopped publishing new builds for it
+    # years ago, so this isn't transient. Try it first (small, fast), then
+    # its actively-maintained successor ai-edge-litert, and only fall back
+    # to the much larger `tensorflow` package if neither lightweight option
+    # is installable.
+    if ! "$VENV/bin/pip" install --quiet tflite-runtime; then
+      echo "motion-detector: tflite-runtime has no wheel for this Python version - trying ai-edge-litert (its actively maintained successor)..." >&2
+      if ! "$VENV/bin/pip" install --quiet ai-edge-litert; then
+        echo "motion-detector: ai-edge-litert install failed too - falling back to the full tensorflow package (this is a much larger download, needed only for the classification feature)..." >&2
+        "$VENV/bin/pip" install --quiet tensorflow
+      fi
+    fi
+
+    # Classification model files live under /opt (app/data), not /etc
+    # (config-only) - create the directory so the admin just has to drop
+    # files into it, no permission fiddling needed. World-readable like the
+    # rest of /opt/motion-detector; not writable by the unprivileged
+    # motion-detector service user.
+    mkdir -p "$PKG_DIR/models"
+    chmod 755 "$PKG_DIR/models"
+
+    mkdir -p "$CONF_DIR"
+
+    if [ ! -f "$CONF_DIR/.env" ]; then
+      cp "$CONF_DIR/.env.example" "$CONF_DIR/.env"
+      echo "motion-detector: created $CONF_DIR/.env from the example - edit it before starting the service." >&2
+    fi
+
+    if [ ! -f "$CONF_DIR/cameras.json" ]; then
+      cp "$CONF_DIR/cameras.example.json" "$CONF_DIR/cameras.json"
+      echo "motion-detector: created $CONF_DIR/cameras.json from the example - edit it before starting the service." >&2
+    fi
+
+    chgrp motion-detector "$CONF_DIR"
+    chmod 750 "$CONF_DIR"
+    chown root:motion-detector "$CONF_DIR/.env"
+    chmod 640 "$CONF_DIR/.env"
+    chmod 644 "$CONF_DIR/.env.example" "$CONF_DIR/cameras.json" "$CONF_DIR/cameras.example.json"
+
+    # Matches the .env.example default LOG_FILE and the unit's
+    # ReadWritePaths - must pre-exist since ProtectSystem=strict otherwise
+    # makes /var/log read-only to the service.
+    touch /var/log/motion-detector.log
+    chown motion-detector:motion-detector /var/log/motion-detector.log
+    chmod 640 /var/log/motion-detector.log
+
+    if [ -d /run/systemd/system ]; then
+      systemctl daemon-reload || true
+      systemctl enable motion-detector.service || true
+      # On an upgrade the service is likely already running the old app.py
+      # in memory - restart it to pick up the new code. On a fresh install
+      # it won't be active yet (config still has placeholder values), so
+      # leave it stopped until the admin has edited .env/cameras.json.
+      if systemctl is-active --quiet motion-detector.service; then
+        systemctl restart motion-detector.service || true
+      fi
+    fi
+
+    echo "motion-detector: edit $CONF_DIR/.env and $CONF_DIR/cameras.json, then run:"
+    echo "  systemctl start motion-detector"
+    ;;
+esac
+
+exit 0

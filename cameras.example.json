@@ -1,0 +1,70 @@
+{
+  "cameras": [
+    {
+      "name": "cam1",
+      "rtsp_url": "rtsp://127.0.0.1:8554/cam1_low",
+      "detection": {
+        "motion_enabled": true,
+        "classification_enabled": false,
+        "min_contour_area": 2000,
+        "cooldown_seconds": 10
+      }
+    },
+    {
+      "name": "cam2",
+      "rtsp_url": "rtsp://127.0.0.1:8554/cam2_low",
+      "detection": {
+        "motion_enabled": true,
+        "classification_enabled": true,
+        "min_contour_area": 3500,
+        "cooldown_seconds": 15,
+        "mog2_var_threshold": 40,
+        "frame_skip": 3,
+        "classification_confidence": 0.6
+      }
+    },
+    {
+      "name": "cam3",
+      "rtsp_url": "rtsp://127.0.0.1:8554/cam3_low",
+      "detection": {
+        "motion_enabled": false,
+        "classification_enabled": true,
+        "frame_skip": 10,
+        "classification_confidence": 0.6
+      }
+    },
+    {
+      "name": "cam4",
+      "rtsp_url": "rtsp://127.0.0.1:8554/cam4_low",
+      "detection": {
+        "motion_enabled": false,
+        "classification_enabled": false
+      }
+    },
+    {
+      "name": "cam5",
+      "rtsp_url": "rtsp://127.0.0.1:8554/cam5_low",
+      "detection": {
+        "motion_enabled": true,
+        "classification_enabled": true,
+        "min_contour_area": 250,
+        "cooldown_seconds": 10,
+        "mog2_history": 500,
+        "mog2_var_threshold": 40,
+        "mog2_shadow_threshold": 0.9,
+        "downscale_width": 640,
+        "blur_kernel_size": 25,
+        "frame_skip": 1,
+        "erode_iterations": 0,
+        "classification_confidence": 0.6,
+        "ignore_regions": [[24, 18, 192, 18], [500, 340, 140, 20]],
+        "trajectory_enabled": true,
+        "trajectory_min_seconds": 1.2,
+        "trajectory_min_displacement": 10,
+        "trajectory_min_persistence": 0.5,
+        "trajectory_max_gap_seconds": 1.0,
+        "trajectory_confirm_frames": 2
+      }
+    }
+  ]
+}
